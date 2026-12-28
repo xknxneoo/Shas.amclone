@@ -1,146 +1,130 @@
-from flask import Flask, send_from_directory, request, jsonify
+import os, random, sqlite3, smtplib, ssl
+from email.message import EmailMessage
+from flask import Flask, request, jsonify
 from flask_cors import CORS
-import os
-import sqlite3, hashlib, time
+from werkzeug.security import generate_password_hash, check_password_hash
+import secrets
 
 app = Flask(__name__)
 CORS(app)
+DB = "sham.db"
+
+EMAIL_USER = os.environ.get("EMAIL_USER", "")
+EMAIL_PASS = os.environ.get("EMAIL_PASS", "")
 
 def db():
-    c = sqlite3.connect('sham.db')
-    c.execute('CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, email TEXT UNIQUE, password TEXT, balance INTEGER DEFAULT 1450)')
-    c.execute('CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, email TEXT, type TEXT, coin TEXT, amount INTEGER, time INTEGER)')
-    c.execute('CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY, email TEXT, method TEXT, account TEXT, amount INTEGER, status TEXT, time INTEGER)')
-    c.commit()
+    c = sqlite3.connect(DB)
+    c.row_factory = sqlite3.Row
     return c
 
-def hash_pw(p):
-    return hashlib.sha256(p.encode()).hexdigest()
-
-@app.route('/')
-def serve_index():
-    return send_from_directory('.', 'index.html')
-
-@app.route('/<path:path>')
-def static_files(path):
-    return send_from_directory('.', path)
-
-@app.route('/api/register', methods=['POST'])
-def register():
-    d = request.json
-    email = d.get('email','').strip()
-    pw = d.get('password','')
-    if not email or not pw:
-        return jsonify({'ok': False, 'msg': 'الرجاء إدخال البريد الإلكتروني وكلمة المرور'})
+def init():
     c = db()
+    c.execute("""CREATE TABLE IF NOT EXISTS users(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT, phone TEXT UNIQUE, email TEXT UNIQUE,
+        password TEXT, pin TEXT, balance REAL DEFAULT 300,
+        email_verified INTEGER DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS codes(
+        email TEXT PRIMARY KEY, code TEXT)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS trades(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER, type TEXT, amount REAL, price REAL,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP)""")
+    c.commit(); c.close()
+init()
+
+def send_email(to, code):
+    if not EMAIL_USER or not EMAIL_PASS:
+        print(f"CODE FOR {to}: {code}")
+        return True
     try:
-        c.execute('INSERT INTO users(email,password,balance) VALUES(?,?,?)', (email, hash_pw(pw), 1450+300))
+        msg = EmailMessage()
+        msg["Subject"] = "كود تأكيد شام تداول"
+        msg["From"] = EMAIL_USER
+        msg["To"] = to
+        msg.set_content(f"كود التأكيد تبعك: {code}\nلا تعطيه لحدا.")
+        ctx = ssl.create_default_context()
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ctx) as s:
+            s.login(EMAIL_USER, EMAIL_PASS)
+            s.send_message(msg)
+        return True
+    except Exception as e:
+        print(e)
+        return False
+
+@app.route("/")
+def home():
+    return jsonify({"status": "ok", "app": "Sham Trading Server"})
+
+@app.route("/send-code", methods=["POST"])
+def send_code():
+    d = request.json or {}
+    email = d.get("email", "").strip().lower()
+    if not email: return jsonify({"error": "حط بريدك"}), 400
+    code = str(random.randint(100000, 999999))
+    c = db()
+    c.execute("INSERT OR REPLACE INTO codes(email, code) VALUES(?,?)", (email, code))
+    c.commit(); c.close()
+    send_email(email, code)
+    return jsonify({"ok": True, "msg": "تم إرسال الكود على بريدك"})
+
+@app.route("/register", methods=["POST"])
+def register():
+    d = request.json or {}
+    name, phone, email, password, pin, code = d.get("name",""), d.get("phone",""), d.get("email","").lower(), d.get("password",""), d.get("pin",""), d.get("code","")
+    if not all([name, phone, email, password, pin, code]):
+        return jsonify({"error": "عبي كل الحقول"}), 400
+    c = db()
+    row = c.execute("SELECT code FROM codes WHERE email=?", (email,)).fetchone()
+    if not row or row["code"] != str(code):
+        c.close(); return jsonify({"error": "كود البريد غلط"}), 400
+    try:
+        c.execute("INSERT INTO users(name,phone,email,password,pin,email_verified) VALUES(?,?,?,?,?,1)",
+                  (name, phone, email, generate_password_hash(password), pin))
         c.commit()
-        return jsonify({'ok': True, 'msg': 'تم إنشاء الحساب بنجاح، تمت إضافة 300 SYRS هدية التثبيت', 'balance': 1750})
+        uid = c.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()["id"]
+        c.close()
+        return jsonify({"ok": True, "user_id": uid, "balance": 300})
     except:
-        return jsonify({'ok': False, 'msg': 'هذا الحساب موجود مسبقا'})
+        c.close(); return jsonify({"error": "الرقم أو البريد مسجل من قبل"}), 400
 
-@app.route('/')
-def index():
-    return send_from_directory('.', 'index.html')
-
-@app.route('/<path:path>')
-def static_files2(path):
-    return send_from_directory('.', path)
-
-@app.route('/api/login', methods=['POST'])
+@app.route("/login", methods=["POST"])
 def login():
-    d = request.json
-    email = d.get('email','').strip()
-    pw = d.get('password','')
-    if email == 'admin@sham.sy' and pw == 'admin123':
-        return jsonify({'ok': True, 'admin': True, 'balance': 99998550})
+    d = request.json or {}
+    email, password = d.get("email","").lower(), d.get("password","")
     c = db()
-    r = c.execute('SELECT balance FROM users WHERE email=? AND password=?', (email, hash_pw(pw))).fetchone()
-    if not r:
-        return jsonify({'ok': False, 'msg': 'البريد الإلكتروني أو كلمة المرور غير صحيحة'})
-    return jsonify({'ok': True, 'balance': r[0]})
+    u = c.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+    c.close()
+    if not u or not check_password_hash(u["password"], password):
+        return jsonify({"error": "بريد أو كلمة سر غلط"}), 400
+    token = secrets.token_hex(16)
+    return jsonify({"ok": True, "user_id": u["id"], "name": u["name"], "balance": u["balance"], "token": token})
 
-@app.route('/')
-def index2():
-    return send_from_directory('.', 'index.html')
-
-@app.route('/<path:path>')
-def static_files3(path):
-    return send_from_directory('.', path)
-
-@app.route('/api/buy', methods=['POST'])
-def buy():
-    d = request.json
-    email = d.get('email'); coin = d.get('coin')
+@app.route("/wallet/<int:uid>")
+def wallet(uid):
     c = db()
-    r = c.execute('SELECT balance FROM users WHERE email=?', (email,)).fetchone()
-    if not r: return jsonify({'ok': False, 'msg': 'المستخدم غير موجود'})
-    new = r[0] + 10
-    c.execute('UPDATE users SET balance=? WHERE email=?', (new, email))
-    c.execute('INSERT INTO orders(email,type,coin,amount,time) VALUES(?,?,?,?,?)', (email, 'شراء', coin, 10, int(time.time())))
-    c.commit()
-    return jsonify({'ok': True, 'balance': new, 'msg': f'تمت عملية الشراء بنجاح: +10 {coin}'})
+    u = c.execute("SELECT name,balance FROM users WHERE id=?", (uid,)).fetchone()
+    c.close()
+    if not u: return jsonify({"error": "مستخدم غير موجود"}), 404
+    return jsonify({"name": u["name"], "balance": u["balance"]})
 
-@app.route('/')
-def index3():
-    return send_from_directory('.', 'index.html')
-
-@app.route('/<path:path>')
-def static_files4(path):
-    return send_from_directory('.', path)
-
-@app.route('/api/sell', methods=['POST'])
-def sell():
-    d = request.json
-    email = d.get('email'); coin = d.get('coin')
+@app.route("/trade", methods=["POST"])
+def trade():
+    d = request.json or {}
+    uid, typ, amount = d.get("user_id"), d.get("type"), float(d.get("amount", 0))
     c = db()
-    r = c.execute('SELECT balance FROM users WHERE email=?', (email,)).fetchone()
-    if not r or r[0] < 10: return jsonify({'ok': False, 'msg': 'رصيدك الحالي غير كاف'})
-    new = r[0] - 10
-    c.execute('UPDATE users SET balance=? WHERE email=?', (new, email))
-    c.execute('INSERT INTO orders(email,type,coin,amount,time) VALUES(?,?,?,?,?)', (email, 'بيع', coin, 10, int(time.time())))
-    c.commit()
-    return jsonify({'ok': True, 'balance': new, 'msg': f'تمت عملية البيع بنجاح: -10 {coin}'})
+    u = c.execute("SELECT balance FROM users WHERE id=?", (uid,)).fetchone()
+    if not u: c.close(); return jsonify({"error": "سجل دخول أولاً"}), 400
+    bal = u["balance"]
+    if typ == "buy":
+        if bal < amount: c.close(); return jsonify({"error": "رصيدك ما بيكفي"}), 400
+        bal -= amount
+    else:
+        bal += amount
+    c.execute("UPDATE users SET balance=? WHERE id=?", (bal, uid))
+    c.execute("INSERT INTO trades(user_id,type,amount,price) VALUES(?,?,?,?)", (uid, typ, amount, 1.0))
+    c.commit(); c.close()
+    return jsonify({"ok": True, "balance": bal})
 
-@app.route('/')
-def index4():
-    return send_from_directory('.', 'index.html')
-
-@app.route('/<path:path>')
-def static_files5(path):
-    return send_from_directory('.', path)
-
-@app.route('/api/payment', methods=['POST'])
-def payment():
-    d = request.json
-    email = d.get('email'); method = d.get('method'); account = d.get('account'); amount = int(d.get('amount',0)); typ = d.get('typ')
-    c = db()
-    r = c.execute('SELECT balance FROM users WHERE email=?', (email,)).fetchone()
-    if not r: return jsonify({'ok': False, 'msg': 'المستخدم غير موجود'})
-    if typ == 'سحب' and amount > r[0]:
-        return jsonify({'ok': False, 'msg': 'رصيدك الحالي غير كاف'})
-    new = r[0] + amount if typ == 'ايداع' else r[0] - amount
-    c.execute('UPDATE users SET balance=? WHERE email=?', (new, email))
-    c.execute('INSERT INTO payments(email,method,account,amount,status,time) VALUES(?,?,?,?,?,?)', (email, method, account, amount, 'قيد المراجعة - بانتظار موافقة شام كاش', int(time.time())))
-    c.commit()
-    return jsonify({'ok': True, 'balance': new, 'msg': f'تم استلام طلب {typ} بقيمة {amount} SYRS عبر {method} - الحالة: قيد المراجعة'})
-
-@app.route('/')
-def index5():
-    return send_from_directory('.', 'index.html')
-
-@app.route('/<path:path>')
-def static_files6(path):
-    return send_from_directory('.', path)
-
-@app.route('/api/balance/<email>')
-def get_balance(email):
-    c = db()
-    r = c.execute('SELECT balance FROM users WHERE email=?', (email,)).fetchone()
-    return jsonify({'balance': r[0] if r else 0})
-
-if __name__ == '__main__':
-    db()
-    print('السيرفر الحقيقي يعمل على المنفذ 5000')
-    app.run(host='0.0.0.0', port=int(os.environ.get('PORT', 5000)))
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
