@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>شام تداول - SYRS</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui,-apple-system}
+body{margin:0;background:#06231a;color:#fff}
+.page{display:none;max-width:480px;margin:auto;min-height:100vh;padding:16px;padding-bottom:30px;background:linear-gradient(180deg,#0a2e22,#06231a)}
+.page.active{display:block}
+.top{display:flex;justify-content:space-between;align-items:center}
+.avatar{width:48px;height:48px;border-radius:50%;background:#d4af37;display:flex;align-items:center;justify-content:center;font-size:24px;color:#000;font-weight:900}
+.logoBig{font-size:52px;text-align:center;line-height:1}
+h1{text-align:center;color:#e8c873;margin:5px 0;font-size:44px}
+.sub{text-align:center;color:#cbbd8a;font-size:14px;margin:0}
+.gift{background:linear-gradient(90deg,#1a4a2e,#2a5a35);border:1px solid #d4af37;border-radius:16px;padding:14px;display:flex;align-items:center;gap:12px;margin:16px 0}
+.gift b{color:#f5d76e;font-size:22px}
+.card{background:#0e3326;border:1px solid #1f4d35;border-radius:16px;padding:14px;margin:12px 0}
+input,select{width:100%;padding:13px;margin:7px 0;border-radius:12px;border:1px solid #d4af37;background:#083326;color:#fff;font-size:16px;outline:none}
+button{width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(90deg,#e8c873,#d4af37);color:#0a2a1e;font-weight:900;font-size:17px;margin:7px 0;cursor:pointer}
+button.outline{background:transparent;border:1px solid #d4af37;color:#e8c873}
+button.green{background:#22c55e;color:#fff}
+button.red{background:#ef4444;color:#fff}
+button.dark{background:#1a1a1a;color:#fff}
+.row{display:flex;gap:8px}
+.row button{flex:1}
+.price{font-size:30px;color:#fff;font-weight:900}
+.price span{color:#e8c873;font-size:16px}
+.small{color:#a8c0b5;font-size:13px}
+.gold{color:#e8c873}
+canvas{width:100%;background:#03160f;border-radius:12px}
+table{width:100%;font-size:14px;border-collapse:collapse}
+td{padding:10px 4px;border-bottom:1px solid #1a4a35}
+.mini{font-size:12px;padding:4px 8px;border-radius:6px;display:inline-block}
+.up{background:#14532d;color:#4ade80}
+.down{background:#5b1a1a;color:#f87171}
+.payBox{display:flex;gap:8px}
+.payBox div{flex:1;background:#0a2e22;border:1px solid #d4af37;border-radius:12px;padding:10px;text-align:center}
+.payBox div.active{background:#d4af37;color:#000}
+.nav{position:relative;display:flex;justify-content:space-around;padding:10px 0;border-top:1px solid #1f4d35;margin-top:16px}
+.nav span{text-align:center;font-size:12px;color:#a8c0b5}
+.nav span.on{color:#e8c873}
+</style>
+<link rel="manifest" href="manifest.json"></head>
+<body>
+<div id="loginPage" class="page active">
+<div class="logoBig">💰</div>
+<h1>شام تداول</h1>
+<p class="sub">SHAM TADAWUL • SYRS</p>
+<p class="sub">منصتك السورية للتداول والاستثمار</p>
+<div class="gift"><div style="font-size:36px">🎁</div><div><div>ثبت التطبيق واحصل</div><div>على <b>300</b> مجاناً</div></div></div>
+<div class="card">
+<input id="userInput" placeholder="البريد الإلكتروني أو رقم الهاتف">
+<input id="passInput" type="password" placeholder="كلمة المرور">
+<div class="row" style="justify-content:space-between"><label class="small"><input type="checkbox" style="width:auto"> تذكرني</label><a href="#" class="small gold" style="text-decoration:none">نسيت كلمة المرور؟</a></div>
+<button onclick="login()">تسجيل الدخول</button>
+<button class="outline" onclick="register()">إنشاء حساب جديد + 300 مجاناً</button>
+<p class="small" style="text-align:center">أو تابع عبر</p>
+<div class="row"><button class="outline">Google</button><button class="outline">Apple</button></div>
+<p class="small" style="text-align:center">بالتسجيل أنت توافق على الشروط والأحكام وسياسة الخصوصية</p>
+</div>
+</div>
+<div id="appPage" class="page">
+<div class="top"><div><b>مرحباً، <span id="userName">أحمد</span></b><div class="small">أسواق المال والذهب</div></div><div class="avatar" onclick="tapLogo()">أ</div></div>
+<div class="card" style="background:linear-gradient(120deg,#0e4a32,#1a6a3e)">
+<p class="small">رصيدك الحالي</p>
+<div class="price"><span id="balance">0</span> <span>SYRS</span></div>
+<p class="small">اليوم <span style="color:#4ade80">▲ +125.40 (+7.72%)</span></p>
+<button style="width:auto;padding:8px 14px;font-size:14px" onclick="deposit()">+ إضافة أموال</button>
+</div>
+<div class="card">
+<div class="row" style="justify-content:space-between"><b>SYRS / USD</b><b>0.000142</b></div>
+<p class="small" style="color:#4ade80">▲ +0.000004 (+2.84%) - السعر الحالي</p>
+<h3>مخطط التداول - SYRS / USD</h3>
+<canvas id="chart" width="400" height="180"></canvas>
+<p class="small" id="chartPrice">السعر الحالي: 1 SYRS = 0.000142 $</p>
+<div class="row"><button class="green" onclick="buy('SYRS')">شراء ↗</button><button class="red" onclick="sell('SYRS')">بيع ↘</button></div>
+<div class="row"><button class="dark" onclick="showMsg('تم فتح سجل الصفقات')">سجل الصفقات</button><button class="dark" onclick="showMsg('تم فتح التحليل الفني')">التحليل الفني</button></div>
+</div>
+<div class="card">
+<h3>💳 ربط حساب الدفع</h3>
+<p class="small">اختر وسيلة الدفع لإتمام عمليات الشراء</p>
+<div class="payBox">
+<div class="active" onclick="selectPay(this,'شام كاش')">شام كاش<br><small>Sham Cash</small></div>
+<div onclick="selectPay(this,'فيزا')">فيزا<br><small>Visa</small></div>
+<div onclick="selectPay(this,'ماستر كارد')">ماستر كارد<br><small>Mastercard</small></div>
+</div>
+<select id="payMethod"><option>شام كاش - Sham Cash</option><option>فيزا Visa</option><option>ماستر كارد Mastercard</option><option>بايير Payeer</option><option>تيثر USDT</option><option>باي بال PayPal</option></select>
+<input id="payAccount" placeholder="رقم حساب شام كاش أو رقم البطاقة">
+<input id="payAmount" type="number" placeholder="المبلغ - مثال: 100">
+<div class="row"><button class="green" onclick="deposit()">إيداع / دفع</button><button class="red" onclick="withdraw()">سحب الأرباح</button></div>
+<p class="small">يتم تحويل مبلغ السحب إلى حسابك المرتبط بشكل نظامي وآمن</p>
+</div>
+<div class="card"><h3>🏦 الخزانة الخاصة</h3><p>رصيد الخزانة: <b>99,998,550 SYRS</b></p><p class="small">مرتبطة بحساب شام كاش الخاص بالخزانة للإيداع والسحب - خاصة بالإدارة</p></div>
+<p id="msg" style="text-align:center;color:#4ade80;font-weight:700"></p>
+<button class="dark" onclick="logout()">تسجيل الخروج</button>
+<div class="nav"><span class="on">🏠<br>الرئيسية</span><span>📊<br>السوق</span><span onclick="showMarket()">🛒<br>الأسواق</span><span>💼<br>المحفظة</span><span>👤<br>حسابي</span></div>
+</div>
+<div id="marketPage" class="page">
+<div class="top"><div><b>مرحباً، أحمد</b><div class="small">أسواق المال والذهب</div></div><div class="avatar">أ</div></div>
+<div class="card"><p class="small">رصيد المحفظة</p><div class="price">2,450,000 <span>ل.س</span></div><p class="small" style="color:#4ade80">▲ اليوم +12.4%</p><button style="width:auto;padding:8px 14px" onclick="deposit()">+ إعادة الشحن</button></div>
+<div class="card">
+<h3>السوق</h3>
+<div class="row"><button>الكل</button><button class="dark">العملات</button><button class="dark">المعادن</button><button class="dark">العملات الرقمية</button></div>
+<table>
+<tr><td>🇸🇾<br><b>الليرة السورية</b><br><small>SYP</small></td><td><b>14,250 ل.س</b><br><span class="mini up">▲ +0.8%</span></td><td><button onclick="buy('SYP')">شراء</button></td></tr>
+<tr><td>🥇<br><b>الذهب</b><br><small>GOLD</small></td><td><b>2,685,000 ل.س / غرام</b><br><span class="mini up">▲ +1.6%</span></td><td><button onclick="buy('GOLD')">شراء</button></td></tr>
+<tr><td>🥈<br><b>الفضة</b><br><small>SILVER</small></td><td><b>32,400 ل.س / غرام</b><br><span class="mini up">▲ +0.9%</span></td><td><button onclick="buy('SILVER')">شراء</button></td></tr>
+<tr><td>💶<br><b>اليورو</b><br><small>EUR</small></td><td><b>15,620 ل.س</b><br><span class="mini down">▼ -0.3%</span></td><td><button onclick="buy('EUR')">شراء</button></td></tr>
+<tr><td>💵<br><b>الدولار الأمريكي</b><br><small>USD</small></td><td><b>14,300 ل.س</b><br><span class="mini up">▲ +0.5%</span></td><td><button onclick="buy('USD')">شراء</button></td></tr>
+<tr><td>₿<br><b>بيتكوين</b><br><small>BTC</small></td><td><b>1,384,500,000 ل.س</b><br><span class="mini up">▲ +2.7%</span></td><td><button onclick="buy('BTC')">شراء</button></td></tr>
+<tr><td>◆<br><b>إيثيريوم</b><br><small>ETH</small></td><td><b>48,250,000 ل.س</b><br><span class="mini up">▲ +1.9%</span></td><td><button onclick="buy('ETH')">شراء</button></td></tr>
+<tr><td>💲<br><b>تيثر</b><br><small>USDT</small></td><td><b>14,310 ل.س</b><br><span class="mini up">▲ +0.1%</span></td><td><button onclick="buy('USDT')">شراء</button></td></tr>
+<tr><td>🪙<br><b>عملتنا الخاصة</b><br><small>SYRS</small></td><td><b>متاحة بجميع العملات الرقمية</b><br><span class="mini up">▲ +2.84%</span></td><td><button onclick="buy('SYRS')">شراء</button></td></tr>
+</table>
+</div>
+<div class="card"><h3>💳 ربط حساب الدفع</h3><div class="payBox"><div class="active">شام كاش<br><small>Sham Cash</small></div><div>فيزا<br><small>Visa</small></div><div>ماستر كارد<br><small>Mastercard</small></div></div><button class="outline" onclick="show('appPage')">+ ربط حساب دفع جديد</button></div>
+<p id="msg2" style="text-align:center;color:#4ade80;font-weight:700"></p>
+<button class="dark" onclick="show('appPage')">العودة إلى التداول</button>
+</div>
+<div id="adminPage" class="page">
+<h1 style="font-size:28px">لوحة الإدارة - صفحة سرية</h1>
+<div class="card"><p>عدد المستخدمين: <b>1</b></p><p>إجمالي الأرصدة: <b id="adminTotal">0</b></p><p>رصيد الخزانة: <b>99,998,550 SYRS</b></p><p class="small">حساب شام كاش المرتبط بالخزانة: ShamCash-Treasury</p></div>
+<div class="card"><input id="giftUser" placeholder="البريد الإلكتروني للمستخدم"><input id="giftAmount" type="number" placeholder="مبلغ الهدية"><button onclick="giveGift()">إرسال هدية / رصيد</button></div>
+<button class="dark" onclick="show('appPage')">العودة إلى التطبيق</button>
+</div>
+<script>
+const API='http://localhost:5000/api';
+let balance=0;
+let currentEmail='';
+let taps=0;
+let history=[130,135,132,140,138,145,142,148,146,150,152,148,155];
+let payName='شام كاش';
+function show(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');window.scrollTo(0,0)}
+function showMarket(){show('marketPage')}
+function selectPay(el,name){document.querySelectorAll('.payBox div').forEach(d=>d.classList.remove('active'));el.classList.add('active');payName=name}
+function showMsg(t){document.getElementById('msg').textContent=t}
+function update(b){balance=b;document.getElementById('balance').textContent=balance.toLocaleString('en-US');document.getElementById('adminTotal').textContent=balance+' SYRS'}
+async function login(){
+let u=document.getElementById('userInput').value.trim();
+let p=document.getElementById('passInput').value;
+if(!u||!p){alert('الرجاء إدخال البريد الإلكتروني وكلمة المرور');return}
+let r=await fetch(API+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:u,password:p})});
+let d=await r.json();
+if(!d.ok){alert(d.msg);return}
+if(d.admin){show('adminPage');return}
+currentEmail=u;document.getElementById('userName').textContent=u;update(d.balance);show('appPage');drawChart();
+}
+async function register(){
+let u=document.getElementById('userInput').value.trim();
+let p=document.getElementById('passInput').value;
+if(!u||!p){alert('الرجاء إدخال البريد الإلكتروني وكلمة المرور');return}
+let r=await fetch(API+'/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:u,password:p})});
+let d=await r.json();
+if(!d.ok){alert(d.msg);return}
+currentEmail=u;document.getElementById('userName').textContent=u;update(d.balance);show('appPage');drawChart();showMsg(d.msg);
+}
+async function buy(c){
+if(!currentEmail){alert('الرجاء تسجيل الدخول أولا');return}
+let r=await fetch(API+'/buy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:currentEmail,coin:c})});
+let d=await r.json();
+if(!d.ok){alert(d.msg);return}
+update(d.balance);showMsg(d.msg);pushPrice();
+}
+async function sell(c){
+if(!currentEmail){alert('الرجاء تسجيل الدخول أولا');return}
+let r=await fetch(API+'/sell',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:currentEmail,coin:c})});
+let d=await r.json();
+if(!d.ok){alert(d.msg);return}
+update(d.balance);showMsg(d.msg);
+}
+async function doPayment(typ){
+if(!currentEmail){alert('الرجاء تسجيل الدخول أولا');return}
+let a=parseInt(document.getElementById('payAmount').value||0);
+let acc=document.getElementById('payAccount').value;
+let m=document.getElementById('payMethod').value;
+if(!a){alert('الرجاء إدخال المبلغ');return}
+let r=await fetch(API+'/payment',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:currentEmail,method:m,account:acc,amount:a,typ:typ})});
+let d=await r.json();
+if(!d.ok){alert(d.msg);return}
+update(d.balance);showMsg(d.msg);
+}
+function deposit(){doPayment('ايداع')}
+function withdraw(){doPayment('سحب')}
+function logout(){currentEmail='';show('loginPage')}
+function giveGift(){alert('الهدية تتم من السيرفر - راجع قاعدة البيانات')}
+function tapLogo(){taps++;if(taps>=5){taps=0;show('adminPage')}}
+function pushPrice(){let last=history[history.length-1];let n=last+(Math.random()*8-4);history.push(n);if(history.length>20)history.shift();drawChart()}
+function drawChart(){let c=document.getElementById('chart');if(!c)return;let x=c.getContext('2d');x.clearRect(0,0,400,180);x.strokeStyle='#22c55e';x.lineWidth=3;x.beginPath();history.forEach((v,i)=>{let px=i*(400/(history.length-1));let py=180-((v-120)*4);if(i==0)x.moveTo(px,py);else x.lineTo(px,py)});x.stroke()}
+setInterval(()=>{if(document.getElementById('appPage').classList.contains('active')){pushPrice()}},3000);
+drawChart();
+</script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js")}</script></body>
+</html>
