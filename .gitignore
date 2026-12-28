@@ -1,2 +1,5 @@
 storage/
 .gitconfig
+__pycache__/
+*.db
+nohup.out
