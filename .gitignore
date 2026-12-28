@@ -1,7 +1,2 @@
-.cache/
-.ssh/
-.termux/
-__pycache__/
-.bash_history
-nohup.out
-sham.db
+storage/
+.gitconfig
